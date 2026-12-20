@@ -38,6 +38,7 @@ def apply(config, state, data, explicit=False, retries=15):
     pending = config / "vespera/primer-inicio.pendiente"
     if not explicit and not pending.exists():
         return 0  # No modificar cuentas anteriores o ya inicializadas.
+    preconfigured = pending.exists() and pending.read_text().strip() == "v2"
     state.mkdir(parents=True, exist_ok=True)
     lock = (state / "lock").open("w")
     try:
@@ -86,6 +87,10 @@ def apply(config, state, data, explicit=False, retries=15):
             "fondo": lambda: run(["plasma-apply-wallpaperimage", "/usr/share/vespera/fondo.png"]),
             "icono": icon,
         }
+        if preconfigured:
+            # v2 define fondo, paleta y estilo ANTES de arrancar Plasma. Kickoff
+            # recibe su icono al crearse. No imponerlos después desde autostart.
+            tasks = {"fastfetch": fastfetch}
         errors = {}
         for attempt in range(retries):
             errors = {}

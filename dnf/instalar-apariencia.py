@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Instala la apariencia de Véspera sobre Fedora KDE mutable / Plasma Login."""
 import argparse
+import configparser
 import datetime
 import json
 import os
@@ -9,12 +10,121 @@ import re
 import shutil
 import subprocess
 import sys
+import struct
 import tempfile
 
 SPLASH = "usr/share/plasma/look-and-feel/com.vespera.desktop"
 PLYMOUTH = "usr/share/plymouth/themes/vespera"
 LOCK = {"Greeter": {"WallpaperPlugin": "org.kde.image"}, "Greeter][Wallpaper][org.kde.image][General": {"Image": "file:///usr/share/vespera/fondo.png", "PreviewImage": "file:///usr/share/vespera/fondo.png"}}
 SPLASH_DEFAULT = {"KSplash": {"Theme": "com.vespera.desktop", "Engine": "KSplashQML"}}
+
+GLOBAL_DEFAULTS = """[kdeglobals][KDE]
+widgetStyle=Breeze
+
+[kdeglobals][General]
+ColorScheme=vespera-claro
+
+[plasmarc][Theme]
+name=default
+
+[Wallpaper]
+Image=Vespera
+
+[ksplashrc][KSplash]
+Theme=com.vespera.desktop
+Engine=KSplashQML
+"""
+
+def desktop_palette(base):
+    """Paleta completa: indicar solo ColorScheme no aplica sus colores."""
+    palette = configparser.ConfigParser(interpolation=None)
+    palette.optionxform = str
+    palette.read_string((base / "usr/share/color-schemes/vespera-claro.colors").read_text())
+    for section in ("Colors:Window", "Colors:Button", "Colors:View", "Colors:Selection"):
+        if not palette.has_option(section, "BackgroundNormal"):
+            raise ValueError(f"Esquema incompleto: falta {section}/BackgroundNormal")
+    values = {s: dict(palette[s]) for s in palette.sections()
+              if s.startswith(("Colors:", "ColorEffects:")) or s == "WM"}
+    values["General"] = {"ColorScheme": "vespera-claro", "accentColorFromWallpaper": "false"}
+    if palette.has_option("General", "shadeSortColumn"):
+        values["General"]["shadeSortColumn"] = palette["General"]["shadeSortColumn"]
+    values["KDE"] = {"LookAndFeelPackage": "com.vespera.desktop", "widgetStyle": "Breeze"}
+    if palette.has_option("KDE", "contrast"):
+        values["KDE"]["contrast"] = palette["KDE"]["contrast"]
+    return values
+
+def setup_wallpaper(source):
+    """Fedora 45 usa JPEG XL en Plasma Setup; convertir antes de escribir destinos."""
+    encoder = shutil.which("cjxl")
+    if not encoder:
+        raise ValueError("Falta cjxl. Instala libjxl-utils en el equipo donde preparas la ISO: sudo dnf install libjxl-utils")
+    with tempfile.TemporaryDirectory(prefix="vespera-setup-") as temporary:
+        output = Path(temporary) / "fondo-setup.jxl"
+        result = subprocess.run(
+            [encoder, str(source), str(output), "-d", "0", "-e", "3", "--num_threads=1"],
+            capture_output=True, text=True)
+        if result.returncode:
+            raise ValueError(f"No se pudo convertir el fondo a JPEG XL: {result.stderr.strip()}")
+        data = output.read_bytes()
+        if len(data) < 16 or not data.startswith((b"\xff\x0a", b"\x00\x00\x00\x0cJXL \x0d\x0a\x87\x0a")):
+            raise ValueError("cjxl no produjo un archivo JPEG XL válido.")
+        return data
+
+def desktop_payload(base):
+    # Validar todos los recursos antes de escribir en el destino.
+    desktop_palette(base)
+    wallpaper = (base / "usr/share/vespera/fondo.png").read_bytes()
+    if len(wallpaper) < 24 or wallpaper[:8] != b"\x89PNG\r\n\x1a\n" or wallpaper[12:16] != b"IHDR":
+        raise ValueError("El fondo de Véspera no tiene una cabecera PNG válida.")
+    width, height = struct.unpack(">II", wallpaper[16:24])
+    if not width or not height:
+        raise ValueError("El fondo tiene dimensiones inválidas.")
+    scheme = (base / "usr/share/color-schemes/vespera-claro.colors").read_text()
+    scheme = merge_ini(scheme, {"General": {"ColorScheme": "vespera-claro"}})
+    metadata_path = base / SPLASH / "metadata.json"
+    if not metadata_path.exists():
+        metadata_path = base / SPLASH / "manifest.json"
+    metadata = json.loads(metadata_path.read_text())
+    if metadata.get("KPlugin", {}).get("Id") != "com.vespera.desktop":
+        raise ValueError("No se encontró el tema global de Véspera esperado.")
+    metadata["KPackageStructure"] = "Plasma/LookAndFeel"
+    icon_script = ('applet.currentConfigGroup = ["General"];\n'
+                   'applet.writeConfig("icon", "/usr/share/vespera/logo.png");\n'
+                   'applet.reloadConfig();\n')
+    files = {
+        f"{SPLASH}/metadata.json": (json.dumps(metadata, ensure_ascii=False, indent=2) + "\n").encode(),
+        f"{SPLASH}/contents/defaults": GLOBAL_DEFAULTS.encode(),
+        # Incluir la paleta evita la conversión de nombres que hace KLookAndFeelManager.
+        f"{SPLASH}/contents/colors": scheme.encode(),
+        f"{SPLASH}/contents/plasmoidsetupscripts/org.kde.plasma.kickoff.js": icon_script.encode(),
+        "usr/share/color-schemes/vespera-claro.colors": scheme.encode(),
+        f"usr/share/wallpapers/Vespera/contents/images/{width}x{height}.png": wallpaper,
+        "usr/share/wallpapers/Vespera/metadata.json": (json.dumps({
+            "KPlugin": {"Id": "Vespera", "Name": "Véspera"},
+            "KPackageStructure": "Wallpaper/Images"}, ensure_ascii=False, indent=2) + "\n").encode(),
+    }
+    # El paquete Fedora 45 parchea Next/*.png a Default/*.jxl.
+    # Copia exclusiva de la cuenta temporal; no modifica el fondo global de Fedora.
+    files["usr/share/vespera/fondo-setup.jxl"] = setup_wallpaper(base / "usr/share/vespera/fondo.png")
+    tmpfiles = ["# Fondo exclusivo de la cuenta temporal de Plasma Setup.\n"]
+    for directory in (".local", ".local/share", ".local/share/wallpapers",
+                      ".local/share/wallpapers/Default",
+                      ".local/share/wallpapers/Default/contents",
+                      ".local/share/wallpapers/Default/contents/images",
+                      ".local/share/wallpapers/Default/contents/images_dark"):
+        tmpfiles.append(f"d /run/plasma-setup/{directory} 0755 plasma-setup plasma-setup - -\n")
+    for folder in ("images", "images_dark"):
+        for name in ("5120x2880.jxl", "1440x2960.jxl"):
+            target = f"/run/plasma-setup/.local/share/wallpapers/Default/contents/{folder}/{name}"
+            tmpfiles.append(f"C {target} 0644 plasma-setup plasma-setup - /usr/share/vespera/fondo-setup.jxl\n")
+    files["usr/lib/tmpfiles.d/vespera-plasma-setup.conf"] = "".join(tmpfiles).encode()
+    return {path: (data, 0o644) for path, data in files.items()}
+
+def desktop_settings(base):
+    palette = desktop_palette(base)
+    return {f"{prefix}/{name}": values
+            for prefix in ("etc/xdg", "etc/skel/.config")
+            for name, values in (("kdeglobals", palette), ("plasmarc", {"Theme": {"name": "default"}}))}
 
 def merge_ini(text, updates):
     """Actualizar únicamente claves concretas; conservar comentarios y otras secciones."""
@@ -63,9 +173,10 @@ def payload(repo, scripts):
     ff = (base / "etc/skel/.config/fastfetch/config.jsonc").read_bytes()
     result["usr/share/vespera/fastfetch.jsonc"] = (ff, 0o644)
     result["etc/skel/.config/fastfetch/config.jsonc"] = (ff, 0o644)
-    result["etc/skel/.config/vespera/primer-inicio.pendiente"] = (b"v1\n", 0o644)
+    result["etc/skel/.config/vespera/primer-inicio.pendiente"] = (b"v2\n", 0o644)
     result["usr/libexec/vespera-primer-inicio"] = ((scripts / "primer-inicio.py").read_bytes(), 0o755)
     result["etc/xdg/autostart/vespera-primer-inicio.desktop"] = (b"[Desktop Entry]\nType=Application\nName=Apariencia inicial de Vespera\nExec=/usr/libexec/vespera-primer-inicio\nOnlyShowIn=KDE;\nNoDisplay=true\nTerminal=false\n", 0o644)
+    result.update(desktop_payload(base))
     return result
 
 class Writer:
@@ -111,11 +222,16 @@ class Writer:
 
 def install(repo, scripts, root):
     files = payload(repo, scripts)  # Leer todos los recursos antes de modificar el destino.
+    settings = desktop_settings(repo / "files/system")
     writer = Writer(root)
+    for relative in settings:
+        writer.path(relative)
     for relative, (content, mode) in files.items():
         writer.path(relative)  # Validar destinos antes de empezar.
     for relative, (content, mode) in files.items():
         writer.write(relative, content, mode)
+    for relative, values in settings.items():
+        writer.ini(relative, values)
     # Valores heredados; las preferencias del usuario tienen prioridad.
     writer.ini("etc/xdg/kscreenlockerrc", LOCK)
     writer.ini("etc/xdg/ksplashrc", SPLASH_DEFAULT)
