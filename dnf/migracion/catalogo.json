@@ -1,0 +1,31 @@
+{
+  "version": "0.1",
+  "revisado": "2026-12-21",
+  "alcance": "Disponibilidad Linux documentada; importación de ajustes y ejecución no probadas.",
+  "aplicaciones": [
+    {
+      "id": "blender",
+      "nombre": "Blender",
+      "editores": ["Blender Foundation"],
+      "ruta_propuesta": "version_linux",
+      "fuente": "https://docs.blender.org/manual/en/latest/getting_started/installing/linux.html",
+      "pendiente": "Elegir versión compatible con proyectos y complementos; localizar y probar la importación de ajustes."
+    },
+    {
+      "id": "obs-studio",
+      "nombre": "OBS Studio",
+      "editores": ["OBS Project"],
+      "ruta_propuesta": "version_linux",
+      "fuente": "https://obsproject.com/download",
+      "pendiente": "Revisar escenas, rutas de archivos, fuentes, dispositivos y complementos antes de importar."
+    },
+    {
+      "id": "telegram-desktop",
+      "nombre": "Telegram Desktop",
+      "editores": ["Telegram FZ-LLC"],
+      "ruta_propuesta": "version_linux",
+      "fuente": "https://desktop.telegram.org/",
+      "pendiente": "Instalación e inicio de sesión por separado. No se propone transferir tokens o sesiones."
+    }
+  ]
+}
