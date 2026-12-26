@@ -141,6 +141,7 @@ def crear_plan(datos, catalogo, prioridades=()):
                      "ruta_propuesta": ruta["ruta_propuesta"] if ruta else "pendiente_investigacion",
                      "coincidencia_catalogo": ruta["id"] if ruta else None,
                      "fuentes": [ruta["fuente"]] if ruta else [],
+                     "fuente_revisada": ruta.get("revisado", catalogo["revisado"]) if ruta else None,
                      "pendiente": ruta["pendiente"] if ruta else
                      "Identificar el producto y comprobar opciones Linux/Bottles; no se declara incompatibilidad.",
                      "estado": "propuesta_sin_prueba", "seleccionada": False,
@@ -164,7 +165,7 @@ def crear_plan(datos, catalogo, prioridades=()):
                         "Solo lee el JSON y el catálogo: no inspecciona las rutas declaradas.",
                         "Relaciones de rutas textuales; no resuelve enlaces, uniones ni archivos de nube.",
                         "No estima espacio ni confirma disponibilidad local.",
-                        "Catálogo inicial de tres productos; ninguna receta de Bottles probada.",
+                        f"Catálogo de {len(catalogo['aplicaciones'])} productos; ninguna receta de Bottles probada.",
                         "No transfiere configuraciones, contraseñas ni sesiones.",
                         "Las coincidencias de catálogo no verifican la autenticidad del programa instalado."]}
 
@@ -176,7 +177,7 @@ def visible(s):
 
 def resumen(plan):
     r = plan["resumen"]
-    lineas = ["Véspera Planificador 0.1 — SOLO PLAN",
+    lineas = ["Véspera Planificador — SOLO PLAN",
               "Entradas originales: " + str(r["entradas_originales"]),
               "Registros tras consolidar: " + str(r["registros_consolidados"]),
               "Entradas repetidas consolidadas: " + str(r["entradas_repetidas"]),
@@ -184,6 +185,7 @@ def resumen(plan):
               "Pendientes de investigación: " + str(r["pendientes_investigacion"]),
               "Carpetas declaradas: " + str(r["carpetas"]),
               "Relaciones de solapamiento: " + str(r["solapamientos"]),
+              "Registros prioritarios: " + str(sum(a["prioritaria"] for a in plan["aplicaciones"])),
               "\nAplicaciones prioritarias o con propuesta:"]
     for a in plan["aplicaciones"]:
         if a["prioritaria"] or a["coincidencia_catalogo"]:

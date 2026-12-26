@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import sys
 
-from PySide6.QtCore import Qt, QThread, Slot
+from PySide6.QtCore import Qt, QThread, QTimer, Slot
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QComboBox, QFileDialog, QFormLayout,
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox,
@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 import planificador
+import prioridades
 import transferir
 
 
@@ -93,6 +94,7 @@ class Ventana(QMainWindow):
         self.setWindowTitle("Véspera · Migración")
         self.resize(1080, 790)
         self.plan_apps = None
+        self.prioridades_modificadas = False
         self.plan_copia = None
         self.apps_visibles = []
         self.trabajo = None
@@ -144,12 +146,15 @@ class Ventana(QMainWindow):
         layout.addLayout(buttons)
         self.boton("Abrir inventario…", self.elegir_inventario, buttons)
         self.boton("Ver ejemplo", self.cargar_ejemplo, buttons)
+        self.importar_prioridades = self.boton("Recuperar prioridades…", self.recuperar_prioridades, buttons)
         buttons.addStretch()
         self.exportar_apps = self.boton("Guardar propuestas…", self.guardar_apps, buttons)
         self.fuente_apps = etiqueta("Ningún inventario abierto.")
         layout.addWidget(self.fuente_apps)
-        self.resumen_apps = etiqueta("El catálogo inicial reconoce tres productos. Los demás quedan pendientes de investigación.")
+        self.resumen_apps = etiqueta("Las coincidencias del catálogo se muestran como propuestas; lo desconocido queda por investigar.")
         layout.addWidget(self.resumen_apps)
+        self.estado_prioridades = etiqueta("Marca Prioridad en las aplicaciones que más te interesen. No autoriza instalaciones.")
+        layout.addWidget(self.estado_prioridades)
         filters = QHBoxLayout()
         layout.addLayout(filters)
         self.buscar = QLineEdit()
@@ -160,17 +165,23 @@ class Ventana(QMainWindow):
         self.filtro = QComboBox()
         self.filtro.setAccessibleName("Filtrar entradas del inventario")
         for name, key in (("Todas las entradas", "todas"), ("Candidatas a aplicaciones", "candidata"),
-                          ("Con propuesta Linux", "linux"), ("Pendientes de investigación", "pendiente")):
+                          ("Con propuesta Linux", "linux"), ("Pendientes de investigación", "pendiente"),
+                          ("Solo prioritarias", "prioritarias")):
             self.filtro.addItem(name, key)
         self.filtro.currentIndexChanged.connect(self.filtrar_apps)
         filters.addWidget(self.filtro)
         self.controles.extend([self.buscar, self.filtro])
         split = QSplitter(Qt.Orientation.Vertical)
-        self.apps = tabla(["Nombre", "Editor", "Tipo de entrada", "Propuesta"])
+        self.apps = tabla(["Nombre", "Editor", "Tipo de entrada", "Propuesta", "Prioridad"])
+        self.apps.horizontalHeader().setStretchLastSection(False)
+        self.apps.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.apps.setColumnWidth(0, 235)
         self.apps.setColumnWidth(1, 190)
         self.apps.setColumnWidth(2, 195)
+        self.apps.setColumnWidth(3, 210)
+        self.apps.setColumnWidth(4, 80)
         self.apps.itemSelectionChanged.connect(self.detalle_app)
+        self.apps.itemChanged.connect(self.cambiar_prioridad)
         split.addWidget(self.apps)
         self.detalles = QPlainTextEdit()
         self.detalles.setReadOnly(True)
@@ -235,6 +246,8 @@ class Ventana(QMainWindow):
         for widget in self.controles:
             widget.setEnabled(idle)
         self.exportar_apps.setEnabled(idle and self.plan_apps is not None)
+        self.importar_prioridades.setEnabled(idle and self.plan_apps is not None)
+        self.apps.setEnabled(idle)
         ready = idle and self.plan_copia is not None
         self.exportar_copia.setEnabled(ready)
         enough = bool(self.plan_copia and self.plan_copia["libres_al_planificar"] >=
@@ -291,8 +304,9 @@ class Ventana(QMainWindow):
             self.cargar_inventario(path)
 
     def cargar_inventario(self, path=None):
-        if self.trabajo is not None:
+        if self.trabajo is not None or not self.permitir_descartar():
             return
+        self.prioridades_modificadas = False
         self.plan_apps = None
         self.apps_visibles = []
         self.apps.setRowCount(0)
@@ -301,6 +315,7 @@ class Ventana(QMainWindow):
         self.fuente_apps.setText(visible(source))
         self.resumen_apps.setText("Leyendo inventario…")
         self.carpetas_apps.setText("")
+        self.actualizar_prioridades()
 
         def operation():
             data = planificador.cargar_json(path) if path is not None else planificador.demo()
@@ -327,6 +342,7 @@ class Ventana(QMainWindow):
             f"Carpetas declaradas: {r['carpetas']} · Solapamientos: {r['solapamientos']}. "
             "Su disponibilidad y tamaño aún no se han comprobado.")
         self.filtrar_apps()
+        self.actualizar_prioridades()
         self.estado.setText("Propuestas listas. No se ha instalado ni copiado nada.")
 
     def filtrar_apps(self, *_):
@@ -345,14 +361,81 @@ class Ventana(QMainWindow):
                 continue
             if mode == "pendiente" and app["ruta_propuesta"] != "pendiente_investigacion":
                 continue
+            if mode == "prioritarias" and not app["prioritaria"]:
+                continue
             found.append(app)
         self.apps_visibles = sorted(found, key=lambda a: (a["ruta_propuesta"] != "version_linux", a["original"]["nombre"].casefold()))
-        rellenar(self.apps, [(a["original"]["nombre"], a["original"].get("editor", ""),
-                             TIPOS.get(a["original"].get("clasificacion", {}).get("grupo", "por_revisar"), "Por revisar"),
-                             "Versión Linux · por probar" if a["ruta_propuesta"] == "version_linux" else "Por investigar")
-                            for a in self.apps_visibles])
+        self.apps.blockSignals(True)
+        try:
+            rellenar(self.apps, [(a["original"]["nombre"], a["original"].get("editor", ""),
+                                 TIPOS.get(a["original"].get("clasificacion", {}).get("grupo", "por_revisar"), "Por revisar"),
+                                 "Linux documentado · por probar" if a["ruta_propuesta"] == "version_linux" else "Por investigar", "")
+                                for a in self.apps_visibles])
+            for row, app in enumerate(self.apps_visibles):
+                item = self.apps.item(row, 4)
+                item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+                item.setCheckState(Qt.CheckState.Checked if app["prioritaria"] else Qt.CheckState.Unchecked)
+                item.setToolTip("Investigar primero: " + visible(app["original"]["nombre"]))
+        finally:
+            self.apps.blockSignals(False)
         self.apps.clearSelection()
         self.detalles.clear()
+
+    def cambiar_prioridad(self, item):
+        if self.trabajo is not None or item.column() != 4 or item.row() >= len(self.apps_visibles):
+            return
+        app = self.apps_visibles[item.row()]
+        selected = item.checkState() == Qt.CheckState.Checked
+        if selected == app["prioritaria"]:
+            return
+        app["prioritaria"] = selected
+        self.prioridades_modificadas = True
+        self.actualizar_prioridades()
+        self.detalle_app()
+        if self.filtro.currentData() == "prioritarias":
+            QTimer.singleShot(0, self.filtrar_apps)
+
+    def actualizar_prioridades(self):
+        count = sum(a["prioritaria"] for a in self.plan_apps["aplicaciones"]) if self.plan_apps else 0
+        suffix = " · Cambios sin guardar" if self.prioridades_modificadas else ""
+        self.estado_prioridades.setText(f"Prioritarias: {count}{suffix}. Marcar prioridad no autoriza instalaciones.")
+
+    def permitir_descartar(self):
+        if not self.prioridades_modificadas:
+            return True
+        box = QMessageBox(self)
+        box.setWindowTitle("Prioridades sin guardar")
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText("Hay cambios de prioridad sin guardar. Usa Guardar propuestas para conservarlos antes de continuar.")
+        leave = box.addButton("Descartar cambios", QMessageBox.ButtonRole.DestructiveRole)
+        back = box.addButton("Volver", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(back)
+        box.setEscapeButton(back)
+        box.exec()
+        return box.clickedButton() == leave
+
+    def recuperar_prioridades(self):
+        if self.plan_apps is None or self.trabajo is not None:
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "Recuperar prioridades desde plan.json", str(Path.home()), "Planes (*.json)")
+        if not path:
+            return
+
+        def ready(saved):
+            try:
+                result = prioridades.recuperar(self.plan_apps, saved)
+            except (ValueError, TypeError, KeyError, RecursionError) as error:
+                self.informar("No se recuperaron las prioridades", str(error))
+                self.estado.setText("El archivo no contiene prioridades válidas.")
+                return
+            self.prioridades_modificadas |= bool(result["agregadas"])
+            self.filtrar_apps()
+            self.actualizar_prioridades()
+            self.estado.setText(
+                f"Prioridades añadidas: {result['agregadas']} · Sin coincidencia exacta: {result['sin_coincidencia']}. "
+                "Se conservaron las prioridades actuales; las propuestas proceden del catálogo actual.")
+
+        self.iniciar(lambda: planificador.cargar_json(path), ready, "Leyendo las prioridades guardadas…")
 
     def detalle_app(self):
         rows = self.apps.selectionModel().selectedRows()
@@ -361,7 +444,11 @@ class Ventana(QMainWindow):
         app = self.apps_visibles[rows[0].row()]
         original = app["original"]
         lines = [original["nombre"], "Versión registrada: " + original.get("version", ""),
-                 "", app["pendiente"], "", "Compatibilidad y ajustes todavía sin probar."]
+                 "Prioridad: " + ("sí" if app["prioritaria"] else "no"),
+                 "", app["pendiente"], "", "Compatibilidad y ajustes todavía sin probar.",
+                 "Disponibilidad Linux: " + ("documentada" if app["coincidencia_catalogo"] else "pendiente de investigación")]
+        if app.get("fuente_revisada"):
+            lines.append("Referencia revisada: " + app["fuente_revisada"])
         for source in app["fuentes"]:
             lines.append("Referencia: " + str(source))
         lines.append("Registros del inventario: " + ", ".join(map(str, app["entradas_origen"])))
@@ -380,8 +467,12 @@ class Ventana(QMainWindow):
             planificador.guardar(snapshot, dest)
             return dest
 
-        self.iniciar(operation, lambda result: self.estado.setText("Propuestas guardadas en: " + visible(result)),
-                     "Guardando propuestas…")
+        def ready(result):
+            self.prioridades_modificadas = False
+            self.actualizar_prioridades()
+            self.estado.setText("Propuestas y prioridades guardadas en: " + visible(result))
+
+        self.iniciar(operation, ready, "Guardando propuestas y prioridades…")
 
     def elegir_origen(self):
         path = QFileDialog.getExistingDirectory(self, "Carpeta de origen", self.origen.text() or str(Path.home()))
@@ -493,8 +584,10 @@ class Ventana(QMainWindow):
         if self.trabajo is not None:
             self.estado.setText("Hay una operación en curso. Espera a que termine para cerrar la ventana.")
             event.ignore()
-        else:
+        elif self.permitir_descartar():
             event.accept()
+        else:
+            event.ignore()
 
 
 def main(argv=None):

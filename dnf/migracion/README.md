@@ -1,4 +1,4 @@
-# Véspera Migración 0.3 — integración de los prototipos
+# Véspera Migración — integración 0.3 e interfaz 0.2
 
 Esta carpeta reúne el inventario Linux 0.2, el inventario Windows 0.1, el
 planificador de aplicaciones 0.1 y la copia local 0.1. Añade un lanzador común
@@ -6,7 +6,11 @@ y pruebas de integración. No contiene inventarios ni documentos personales.
 
 Python 3.10 o posterior en Linux; biblioteca estándar, sin instalación ni sudo.
 El colector de Windows se ejecuta por separado en PowerShell 5.1 o posterior.
-La interfaz gráfica y el uso desde el instalador todavía están pendientes.
+La interfaz gráfica opcional requiere PySide6 (`sudo dnf install python3-pyside6`
+en Fedora). Ábrela con `python3 dnf/migracion/vespera-migrar-gui.py` desde la raíz
+del repositorio, sin sudo. Permite consultar propuestas, guardar/recuperar
+prioridades y hacer copias locales revisadas. Consulta docs/interfaz-grafica.md.
+El uso integrado desde el instalador todavía está pendiente.
 
 ## Desde la raíz del repositorio
 
@@ -45,7 +49,7 @@ python3 dnf/migracion/vespera-migrar.py plan-aplicaciones \
 ```
 
 Adapta la ruta de Descargas si corresponde. La carpeta de salida debe ser nueva.
-Solo hay tres coincidencias iniciales en el catálogo; todo lo desconocido se
+Hay ocho productos en el catálogo 0.2; todo lo desconocido se
 conserva como pendiente de investigación, no como incompatible.
 
 ## Copia local de la carpeta de prueba

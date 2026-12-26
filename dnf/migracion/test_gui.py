@@ -39,6 +39,7 @@ class InterfazTests(unittest.TestCase):
 
     def tearDown(self):
         self.esperar()
+        self.window.prioridades_modificadas = False
         self.window.close()
         self.window.deleteLater()
         self.app.processEvents()
@@ -222,6 +223,104 @@ class InterfazTests(unittest.TestCase):
         data = json.loads(reports[0].read_text())
         self.assertTrue(data["simulacion"])
         self.assertTrue(all(not a["seleccionada"] for a in data["aplicaciones"]))
+
+    def marcar_usb(self):
+        self.window.buscar.setText("USBHelperLauncher")
+        self.window.apps.item(0, 4).setCheckState(Qt.CheckState.Checked)
+
+    def test_prioridad_persiste_al_filtrar_sin_autorizar_instalacion(self):
+        self.window.cargar_ejemplo()
+        self.esperar()
+        self.marcar_usb()
+        self.window.buscar.clear()
+        self.window.filtro.setCurrentIndex(self.window.filtro.findData("prioritarias"))
+        self.assertEqual(self.window.apps.rowCount(), 1)
+        self.assertEqual(self.window.apps.item(0, 0).text(), "USBHelperLauncher")
+        self.assertIn("Prioritarias: 1", self.window.estado_prioridades.text())
+        self.assertTrue(self.window.prioridades_modificadas)
+        self.assertTrue(all(not a["seleccionada"] for a in self.window.plan_apps["aplicaciones"]))
+        self.window.apps.item(0, 4).setCheckState(Qt.CheckState.Unchecked)
+        self.app.processEvents()
+        self.assertEqual(self.window.apps.rowCount(), 0)
+
+    def test_casilla_prioridad_responde_al_click(self):
+        from PySide6.QtCore import QPoint
+        self.window.show()
+        self.window.cargar_ejemplo()
+        self.esperar()
+        self.window.buscar.setText("USBHelperLauncher")
+        cell = self.window.apps.visualItemRect(self.window.apps.item(0, 4))
+        QTest.mouseClick(self.window.apps.viewport(), Qt.MouseButton.LeftButton,
+                         pos=QPoint(cell.left() + 10, cell.center().y()))
+        self.assertTrue(self.window.plan_apps["aplicaciones"][1]["prioritaria"])
+
+    def test_guardar_y_recuperar_prioridades_en_otro_arranque(self):
+        self.window.cargar_ejemplo()
+        self.esperar()
+        self.marcar_usb()
+        with patch.object(gui.QFileDialog, "getExistingDirectory", return_value=str(self.base)):
+            self.window.guardar_apps()
+            self.esperar()
+        self.assertFalse(self.window.prioridades_modificadas)
+        saved = next(self.base.glob("vespera-propuestas-*/plan.json"))
+        data = json.loads(saved.read_text())
+        self.assertTrue(data["aplicaciones"][1]["prioritaria"])
+        self.window.cargar_ejemplo()
+        self.esperar()
+        self.assertFalse(any(a["prioritaria"] for a in self.window.plan_apps["aplicaciones"]))
+        with patch.object(gui.QFileDialog, "getOpenFileName", return_value=(str(saved), "JSON")):
+            self.window.recuperar_prioridades()
+            self.esperar()
+        self.assertTrue(self.window.plan_apps["aplicaciones"][1]["prioritaria"])
+        self.assertTrue(self.window.prioridades_modificadas)
+        self.assertIn("Prioridades añadidas: 1", self.window.estado.text())
+
+    def test_aviso_cambios_impide_cerrar_o_cambiar_inventario(self):
+        self.window.show()
+        self.window.cargar_ejemplo()
+        self.esperar()
+        self.marcar_usb()
+        old = self.window.plan_apps
+        with patch.object(self.window, "permitir_descartar", return_value=False):
+            self.window.cargar_ejemplo()
+            self.assertIs(self.window.plan_apps, old)
+            self.window.close()
+            self.assertTrue(self.window.isVisible())
+
+    def test_descartar_vuelve_por_defecto(self):
+        self.window.prioridades_modificadas = True
+        seen = []
+
+        def inspect(box):
+            seen.append((box.defaultButton().text(), box.escapeButton().text()))
+            return 0
+
+        with patch.object(QMessageBox, "exec", inspect):
+            self.assertFalse(self.window.permitir_descartar())
+        self.assertEqual(seen, [("Volver", "Volver")])
+
+    def test_no_recupera_prioridades_desde_inventario(self):
+        self.window.cargar_ejemplo()
+        self.esperar()
+        path = self.base / "inventario.json"
+        path.write_text(json.dumps(gui.planificador.demo()))
+        with patch.object(gui.QFileDialog, "getOpenFileName", return_value=(str(path), "JSON")):
+            self.window.recuperar_prioridades()
+            self.esperar()
+        self.assertTrue(self.messages)
+        self.assertFalse(self.window.prioridades_modificadas)
+        self.assertFalse(any(a["prioritaria"] for a in self.window.plan_apps["aplicaciones"]))
+
+    def test_guardado_fallido_conserva_marca_sin_guardar(self):
+        self.window.cargar_ejemplo()
+        self.esperar()
+        self.marcar_usb()
+        with patch.object(gui.QFileDialog, "getExistingDirectory", return_value=str(self.base)), \
+             patch.object(gui.planificador, "guardar", side_effect=OSError("Fallo simulado")):
+            self.window.guardar_apps()
+            self.esperar()
+        self.assertTrue(self.window.prioridades_modificadas)
+        self.assertTrue(self.messages)
 
 
 if __name__ == "__main__":

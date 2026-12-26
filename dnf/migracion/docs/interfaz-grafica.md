@@ -1,8 +1,8 @@
-# Véspera Migración — interfaz gráfica 0.1
+# Véspera Migración — interfaz gráfica 0.2
 
-Complemento opcional para la integración de migración 0.3 (commit be5475c).
-Añade gui.py, vespera-migrar-gui.py, test_gui.py y este documento. No reemplaza
-el motor de copia, el catálogo ni el CLI; tampoco cambia la receta de la ISO.
+Actualiza la interfaz 0.1 (commit ee4f9c8). Añade prioridades persistentes y amplía
+el catálogo de tres a ocho productos. Actualiza el planificador y su resumen;
+conserva el formato de plan 0.1-plan y el motor de copia. No cambia la ISO.
 
 ## Abrir en Fedora / Véspera
 
@@ -12,8 +12,10 @@ Instala una vez la dependencia mediante DNF, si aún no está instalada:
 sudo dnf install python3-pyside6
 ```
 
-Extrae el ZIP desde la raíz de tu repositorio con `unzip -n` para añadir los
-cuatro archivos sin sobrescribir otros. Abre con tu usuario normal, sin sudo:
+Cierra la ventana anterior. Conserva una copia de dnf/migracion fuera del
+repositorio antes de extraer esta actualización con `unzip -o` en su raíz.
+El ZIP contiene únicamente los archivos nuevos o actualizados de migración.
+Abre con tu usuario normal, sin sudo:
 
 ```bash
 python3 dnf/migracion/vespera-migrar-gui.py --demo
@@ -31,14 +33,32 @@ La apariencia usa el tema de Qt de tu sesión. No es necesario reconstruir la IS
 2. Busca por nombre/editor o filtra candidatas, propuestas Linux y pendientes.
    Selecciona una fila para ver la versión registrada, la referencia y las tareas
    pendientes. Seleccionar una fila solo muestra sus detalles.
-3. **Guardar propuestas…** crea una subcarpeta nueva con plan.json y resumen.txt
-   dentro de la carpeta que elijas. Guarda los resultados fuera del repositorio.
+3. Marca la casilla **Prioridad** de las aplicaciones que más te interesan.
+   Puedes usar **Solo prioritarias** para verlas juntas. Marcar no instala ni
+   selecciona nada para ejecutar: solo indica qué investigar primero.
+4. **Guardar propuestas…** crea una subcarpeta nueva con plan.json y resumen.txt
+   dentro de la carpeta que elijas. Incluye las prioridades y su resumen.
+   Guarda los resultados fuera del repositorio.
+5. Para volver a ellas otro día, abre el mismo inventario y pulsa **Recuperar
+   prioridades…**, seleccionando el plan.json anterior. Solo recupera marcas
+   cuyo registro original completo coincida. Conserva las marcas actuales y
+   cuenta las que no coincidan; nunca reemplaza propuestas con datos del archivo
+   importado. Si cambió una versión, editor, ruta u otro dato original, revisa
+   y marca ese registro de nuevo. El lector admite archivos de hasta 8 MiB.
 
-El catálogo conserva sus tres productos iniciales: Blender, OBS Studio y
-Telegram Desktop. Una propuesta de versión Linux no confirma funcionamiento ni
+Los cambios de prioridad sin guardar aparecen señalados. Al cerrar o abrir
+otro inventario, puedes volver para guardarlos o descartarlos expresamente.
+Un fallo al guardar conserva el aviso. Recuperar prioridades no abre rutas,
+ejecuta órdenes ni modifica el inventario original.
+
+El catálogo incluye Blender, OBS Studio, Telegram Desktop, VLC, Git, CMake,
+Sunshine y Steam. Una propuesta de versión Linux no confirma funcionamiento ni
 importación de ajustes. USBHelperLauncher y los demás productos sin coincidencia
 siguen pendientes de investigación. Las referencias se muestran como texto;
 la ventana no navega ni ejecuta órdenes obtenidas del inventario.
+Cada ficha reconocida muestra su referencia y fecha de revisión. Steam se
+refiere solo al cliente; sus juegos y SteamVR requieren evaluación aparte.
+Consulta docs/catalogo-linux.md para el alcance de las nuevas propuestas.
 
 Las carpetas de Windows se cuentan en el resumen, pero no se montan, convierten
 en rutas Linux ni se seleccionan para copiar automáticamente. Los solapamientos
@@ -94,24 +114,26 @@ QT_QPA_PLATFORM=offscreen python3 -m unittest discover \
   -s dnf/migracion -p 'test_gui.py' -v
 ```
 
-Son 14 pruebas: carga, filtros, JSON inválido, análisis sin copia, confirmación,
+Son 21 pruebas Qt: carga, filtros, JSON inválido, análisis sin copia, confirmación,
 cancelación, copia verificada, cambio de rutas/origen, falta de espacio, enlaces,
 destino existente, exportación y respuesta de la ventana durante el trabajo.
-Con PySide6, la suite integrada suma 68 pruebas:
+También cubren prioridades, exportación/recuperación y avisos de cambios.
+Hay siete pruebas del recuperador y dos nuevas del catálogo. Con PySide6,
+la suite integrada suma 84 pruebas:
 
 ```bash
 QT_QPA_PLATFORM=offscreen python3 -m unittest discover \
   -s dnf/migracion -p 'test_*.py' -q
 ```
 
-Sin PySide6 se omiten las 14 pruebas Qt; el CLI sigue funcionando con la
+Sin PySide6 se omiten las 21 pruebas Qt; el CLI sigue funcionando con la
 biblioteca estándar. Esta entrega se probó con Qt 6.12.1 en modo offscreen y
 se inspeccionó visualmente. Queda probar su integración con el escritorio KDE
 de Véspera y sus diálogos nativos en la máquina del usuario.
 
 ## Desarrollo posterior
 
-Después de probar esta ventana: selección de prioridades por aplicación,
-catálogo de compatibilidad revisado y un flujo específico para relacionar las
+Después de probar esta ventana: recetas de instalación y compatibilidad
+validadas, además de un flujo específico para relacionar las
 carpetas del inventario con datos realmente accesibles desde Linux. La interfaz
 actual mantiene separados el informe de aplicaciones y la copia local.

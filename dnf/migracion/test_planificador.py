@@ -10,6 +10,27 @@ CATALOGO = p.cargar_json(Path(__file__).with_name("catalogo.json"))
 
 
 class PlanTests(unittest.TestCase):
+    def test_catalogo_ocho_productos_con_fuentes_y_sin_promesas(self):
+        self.assertEqual(len(CATALOGO["aplicaciones"]), 8)
+        self.assertEqual(len({a["id"] for a in CATALOGO["aplicaciones"]}), 8)
+        for entry in CATALOGO["aplicaciones"]:
+            with self.subTest(entry["id"]):
+                data = p.demo()
+                data["aplicaciones"] = [{"nombre": entry["nombre"], "editor": entry["editores"][0]}]
+                app = p.crear_plan(data, CATALOGO)["aplicaciones"][0]
+                self.assertEqual(app["ruta_propuesta"], "version_linux")
+                self.assertTrue(app["fuentes"][0].startswith("https://"))
+                self.assertEqual(app["fuente_revisada"], entry["revisado"])
+                self.assertEqual(app["estado"], "propuesta_sin_prueba")
+                self.assertFalse(app["seleccionada"])
+                data["aplicaciones"][0]["editor"] = "Editor distinto"
+                self.assertEqual(p.crear_plan(data, CATALOGO)["resumen"]["propuestas_linux"], 0)
+
+    def test_steam_no_reconoce_steamvr_por_prefijo(self):
+        data = p.demo()
+        data["aplicaciones"] = [{"nombre": "SteamVR", "editor": "Valve Corporation"}]
+        self.assertEqual(p.crear_plan(data, CATALOGO)["resumen"]["propuestas_linux"], 0)
+
     def test_deduplica_solo_datos_iguales_con_procedencia(self):
         plan = p.crear_plan(p.demo(), CATALOGO, ["USBHelperLauncher"])
         self.assertEqual(plan["resumen"]["entradas_repetidas"], 1)

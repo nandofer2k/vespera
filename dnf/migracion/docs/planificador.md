@@ -1,4 +1,4 @@
-# Véspera Planificador 0.1
+# Véspera Planificador — catálogo 0.2
 
 Primera etapa de planificación para inventarios de Windows generados por
 Inventario-Vespera.ps1 versión 0.1-windows. Requiere Python 3.10 o posterior,
@@ -45,8 +45,10 @@ que todavía no exista. Nunca se sobrescribe una carpeta de resultados existente
   y aplicaciones desconocidas. No interpreta esa clasificación como descarte.
 - Consolida entradas de registro idénticas salvo vista 32/64 bits. Exige ámbito
   y clave de procedencia; conserva los índices originales y las vistas.
-- Propone versión Linux para Blender, OBS Studio y Telegram Desktop cuando
-  coinciden exactamente nombre y editor. Las fuentes están en catalogo.json.
+- Propone versión Linux para Blender, OBS Studio, Telegram Desktop, VLC, Git,
+  CMake, Sunshine y Steam cuando coinciden exactamente nombre y editor.
+  Las fuentes y sus fechas están en catalogo.json. No confirma compatibilidad
+  de versiones, juegos ni configuraciones. Consulta catalogo-linux.md.
 - Mantiene los demás productos pendientes de investigación. No significa que
   sean incompatibles. USBHelperLauncher se puede marcar prioritario pero no
   tiene una receta Bottles probada.
@@ -65,9 +67,11 @@ El plan conserva nombres de programas y rutas personales: es un archivo privado.
 Para comentar el resultado basta con el resumen de terminal. No es necesario
 publicar el plan completo en GitHub.
 
-Lo siguiente será implementar selección de carpetas y una prueba de copia y
-verificación con datos ficticios. Los solapamientos se señalan para resolverlos
-antes de copiar, pero esta versión todavía no ejecuta esa resolución.
+La copia local ya está disponible por separado (transferir.py y la interfaz Qt).
+Los solapamientos se señalan para resolverlos antes de copiar, pero el plan de
+aplicaciones todavía no se convierte en un plan de copia ni resuelve las rutas
+de Windows. La interfaz permite marcar y recuperar prioridades; el CLI conserva
+su opción --priorizar. Las prioridades no autorizan instalaciones.
 
 ## Validación de esta entrega
 

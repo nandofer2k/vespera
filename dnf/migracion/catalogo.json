@@ -1,31 +1,95 @@
 {
-  "version": "0.1",
-  "revisado": "2026-12-21",
+  "version": "0.2",
+  "revisado": "2026-12-22",
   "alcance": "Disponibilidad Linux documentada; importación de ajustes y ejecución no probadas.",
   "aplicaciones": [
     {
       "id": "blender",
       "nombre": "Blender",
-      "editores": ["Blender Foundation"],
+      "editores": [
+        "Blender Foundation"
+      ],
       "ruta_propuesta": "version_linux",
       "fuente": "https://docs.blender.org/manual/en/latest/getting_started/installing/linux.html",
-      "pendiente": "Elegir versión compatible con proyectos y complementos; localizar y probar la importación de ajustes."
+      "pendiente": "Elegir versión compatible con proyectos y complementos; localizar y probar la importación de ajustes.",
+      "revisado": "2026-12-21"
     },
     {
       "id": "obs-studio",
       "nombre": "OBS Studio",
-      "editores": ["OBS Project"],
+      "editores": [
+        "OBS Project"
+      ],
       "ruta_propuesta": "version_linux",
       "fuente": "https://obsproject.com/download",
-      "pendiente": "Revisar escenas, rutas de archivos, fuentes, dispositivos y complementos antes de importar."
+      "pendiente": "Revisar escenas, rutas de archivos, fuentes, dispositivos y complementos antes de importar.",
+      "revisado": "2026-12-21"
     },
     {
       "id": "telegram-desktop",
       "nombre": "Telegram Desktop",
-      "editores": ["Telegram FZ-LLC"],
+      "editores": [
+        "Telegram FZ-LLC"
+      ],
       "ruta_propuesta": "version_linux",
       "fuente": "https://desktop.telegram.org/",
-      "pendiente": "Instalación e inicio de sesión por separado. No se propone transferir tokens o sesiones."
+      "pendiente": "Instalación e inicio de sesión por separado. No se propone transferir tokens o sesiones.",
+      "revisado": "2026-12-21"
+    },
+    {
+      "id": "vlc",
+      "nombre": "VLC media player",
+      "editores": [
+        "VideoLAN"
+      ],
+      "ruta_propuesta": "version_linux",
+      "fuente": "https://github.com/videolan/vlc",
+      "revisado": "2026-12-22",
+      "pendiente": "VLC tiene versión Linux. Probar formatos y dispositivos usados; revisar listas de reproducción y sus rutas antes de importar ajustes."
+    },
+    {
+      "id": "git",
+      "nombre": "Git",
+      "editores": [
+        "The Git Development Community"
+      ],
+      "ruta_propuesta": "version_linux",
+      "fuente": "https://git-scm.com/install/linux",
+      "revisado": "2026-12-22",
+      "pendiente": "Git tiene versión Linux y documentación para Fedora. Revisar repositorios, finales de línea, permisos y rutas. Configurar la autenticación por separado; no transferir credenciales automáticamente."
+    },
+    {
+      "id": "cmake",
+      "nombre": "CMake",
+      "editores": [
+        "Kitware"
+      ],
+      "ruta_propuesta": "version_linux",
+      "fuente": "https://cmake.org/download/",
+      "revisado": "2026-12-22",
+      "pendiente": "CMake publica binarios Linux. Elegir versión y herramientas de compilación compatibles con cada proyecto; generar un directorio de compilación nuevo para Linux."
+    },
+    {
+      "id": "sunshine",
+      "nombre": "Sunshine",
+      "editores": [
+        "LizardByte"
+      ],
+      "ruta_propuesta": "version_linux",
+      "fuente": "https://docs.lizardbyte.dev/projects/sunshine/latest/md_docs_2getting__started.html",
+      "revisado": "2026-12-22",
+      "pendiente": "Sunshine documenta Linux y Fedora. Probar captura de pantalla, codificación de GPU, audio y mandos; adaptar rutas y volver a emparejar los clientes. No se transfieren claves ni sesiones."
+    },
+    {
+      "id": "steam",
+      "nombre": "Steam",
+      "editores": [
+        "Valve Corporation"
+      ],
+      "ruta_propuesta": "version_linux",
+      "fuente": "https://github.com/ValveSoftware/steam-for-linux",
+      "revisado": "2026-12-22",
+      "pendiente": "Valve documenta un cliente Linux con requisitos para Ubuntu. Validar su instalación en Fedora/Véspera y evaluar cada juego por separado; esto no confirma compatibilidad de SteamVR, Proton, partidas guardadas o sistemas antitrampas."
     }
   ]
 }
