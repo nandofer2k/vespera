@@ -8,6 +8,7 @@ COMANDOS = {
     "plan-aplicaciones": ("planificador", []),
     "plan-copia": ("transferir", ["plan"]),
     "copiar": ("transferir", ["copiar"]),
+    "region-usbhelper": ("usbhelper_region", []),
 }
 
 

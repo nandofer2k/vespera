@@ -137,3 +137,9 @@ Después de probar esta ventana: recetas de instalación y compatibilidad
 validadas, además de un flujo específico para relacionar las
 carpetas del inventario con datos realmente accesibles desde Linux. La interfaz
 actual mantiene separados el informe de aplicaciones y la copia local.
+
+## Preferencias de USB Helper (interfaz 0.3)
+
+La tercera pestaña permite elegir un JSON exportado, una botella y su user.config.
+Muestra el cambio de Region antes de pedir el cierre de USB Helper y la confirmación.
+Solo escribe si hay cambios y crea un respaldo exacto. Consulta [usbhelper-region.md](usbhelper-region.md).

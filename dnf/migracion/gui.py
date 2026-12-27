@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 import planificador
 import prioridades
 import transferir
+from gui_usbhelper import PanelUSBHelper
 
 
 def visible(value):
@@ -116,6 +117,9 @@ class Ventana(QMainWindow):
         layout.addWidget(self.tabs, 1)
         self.crear_apps()
         self.crear_copia()
+        self.usbhelper = PanelUSBHelper(self)
+        self.tabs.addTab(self.usbhelper, "3 · Preferencias de USB Helper")
+        self.controles.append(self.usbhelper)
         self.progreso = QProgressBar()
         self.progreso.setRange(0, 0)
         self.progreso.setTextVisible(False)

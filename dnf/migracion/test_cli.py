@@ -45,10 +45,16 @@ class CLITests(unittest.TestCase):
         self.assertEqual((destino / "archivos/Árbol.txt").read_bytes(), (origen / "Árbol.txt").read_bytes())
         self.assertEqual(json.loads((destino / "resultado.json").read_text())["resultado"], "correcto")
 
+    def test_region_exige_destino_explicito(self):
+        result = self.ejecutar("region-usbhelper", "--preferencias", "ficticio.json", check=False)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--config", result.stderr)
+        self.assertEqual(list(self.base.iterdir()), [])
+
     def test_comando_invalido_y_ayuda_no_crean_archivos(self):
         result = self.ejecutar("inventado", check=False)
         self.assertEqual(result.returncode, 2)
-        for comando in ("inventario", "plan-aplicaciones", "plan-copia", "copiar"):
+        for comando in ("inventario", "plan-aplicaciones", "plan-copia", "copiar", "region-usbhelper"):
             self.assertIn("usage:", self.ejecutar(comando, "--help").stdout)
         self.assertEqual(list(self.base.iterdir()), [])
 

@@ -1,4 +1,4 @@
-# Véspera Migración — integración 0.3 e interfaz 0.2
+# Véspera Migración — integración 0.3 e interfaz 0.3
 
 Esta carpeta reúne el inventario Linux 0.2, el inventario Windows 0.1, el
 planificador de aplicaciones 0.1 y la copia local 0.1. Añade un lanzador común
@@ -9,7 +9,9 @@ El colector de Windows se ejecuta por separado en PowerShell 5.1 o posterior.
 La interfaz gráfica opcional requiere PySide6 (`sudo dnf install python3-pyside6`
 en Fedora). Ábrela con `python3 dnf/migracion/vespera-migrar-gui.py` desde la raíz
 del repositorio, sin sudo. Permite consultar propuestas, guardar/recuperar
-prioridades y hacer copias locales revisadas. Consulta docs/interfaz-grafica.md.
+prioridades, hacer copias locales revisadas e importar la región de USB Helper
+en una botella elegida explícitamente. Consulta docs/interfaz-grafica.md
+y docs/usbhelper-region.md.
 El uso integrado desde el instalador todavía está pendiente.
 
 ## Desde la raíz del repositorio
@@ -90,7 +92,9 @@ documentos. Sus limitaciones se describen en windows/LEEME.md.
 
 ## Límites actuales
 
-- No instala aplicaciones, configura Bottles ni transfiere sesiones o contraseñas.
+- No instala aplicaciones ni dependencias, crea botellas ni transfiere sesiones o contraseñas.
+- La importación experimental de USB Helper solo modifica Region en una configuración
+  existente y crea un respaldo; no garantiza la compatibilidad completa de la aplicación.
 - No hay IA conectada ni búsqueda automática de recetas todavía.
 - No comprueba disponibilidad local de OneDrive ni descarga archivos de nube.
 - La copia admite una carpeta local por operación, conserva contenido y mtime
